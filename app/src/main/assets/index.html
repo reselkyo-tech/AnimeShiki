@@ -30,10 +30,10 @@ main{padding:4px 14px 96px}
 .section h2{font-size:17px;margin:0}
 .muted{color:var(--muted);font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .chip{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:8px 13px;font-size:12px;font-weight:600}
-.chip:hover{border-color:var(--purple)}
-.sched-day{margin-bottom:16px}
+.chip.active{background:var(--purple);color:#160d25;border-color:var(--purple)}
+.sched-day{margin-bottom:18px}
 .sched-day h3{margin:0 0 8px;font-size:14px;color:var(--purple)}
 .item{min-width:0;background:var(--panel);border-radius:12px;overflow:hidden;border:1px solid #2b1d40;cursor:pointer;transition:transform .12s ease,border-color .12s ease}
 .item:active{transform:scale(.98);border-color:var(--purple)}
@@ -81,7 +81,7 @@ main{padding:4px 14px 96px}
   <button data-kind="batch">Batch</button>
   <button data-kind="list">Semua anime</button>
   <button data-kind="jadwal">Jadwal</button>
-  <button data-kind="genres">Genre</button>
+  <button data-kind="genre">Genre</button>
 </nav>
 
 <main>
@@ -96,6 +96,7 @@ main{padding:4px 14px 96px}
     <h2 id="heading">Rekomendasi anime</h2>
     <span class="muted" id="count"></span>
   </div>
+  <div id="extra"></div>
   <div id="grid" class="grid"><div class="loading">Memuat katalog…</div></div>
 </main>
 
@@ -113,6 +114,7 @@ const ANIME_API = BASE + '/api/anime/samehadaku/';
 const STREAM_API = BASE + '/api/stream/samehadaku/episode';
 const SCRAPE_API = BASE + '/api/scrapper3/anime';
 const KEY = 'AxAPI';
+const GENRES = ['action','adventure','comedy','drama','fantasy','romance','sci-fi','slice-of-life','sports','supernatural','mystery','horror','shounen','seinen','isekai'];
 const FALLBACK_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450"><rect width="300" height="450" fill="#221536"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#9c87bd" font-family="sans-serif" font-size="16">No Poster</text></svg>');
 
 let current = [];
@@ -140,7 +142,7 @@ async function getJson(url) {
 function findArray(o) {
   if (Array.isArray(o)) return o;
   if (!o || typeof o !== 'object') return [];
-  for (const k of ['results', 'data', 'anime', 'items', 'list', 'episodes', 'episodeList', 'chapters', 'genres', 'schedule']) {
+  for (const k of ['results', 'data', 'anime', 'items', 'list', 'episodes', 'episodeList', 'chapters', 'genres']) {
     if (Array.isArray(o[k]) && o[k].length) return o[k];
   }
   for (const v of Object.values(o)) {
@@ -155,7 +157,8 @@ function findArray(o) {
 function titleOf(x, fallback = 'Tanpa judul') {
   if (typeof x === 'string') return x.trim() || fallback;
   const raw = x?.title || x?.name || x?.episode || x?.ep || x?.anime || x?.judul || '';
-  const cleaned = String(raw).trim();
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.trim();
   if (!cleaned || /^tanpa judul$/i.test(cleaned)) return fallback;
   return cleaned;
 }
@@ -199,40 +202,26 @@ function render(items) {
   });
 }
 
-function renderGenres(genres) {
-  $('#grid').className = '';
-  const list = (genres || []).map(g => {
-    if (typeof g === 'string') return { name: g, slug: g };
-    return {
-      name: g.name || g.title || g.genre || g.slug || '',
-      slug: g.slug || g.genre || g.id || g.url || g.name || ''
-    };
-  }).filter(g => g.name && g.slug);
-
-  $('#count').textContent = list.length + ' genre';
-  if (!list.length) {
-    $('#grid').className = 'grid';
-    $('#grid').innerHTML = '<div class="empty">Daftar genre kosong atau tidak dikenali.</div>';
-    return;
-  }
-
-  $('#grid').innerHTML = `<div class="chips">${list.map(g =>
-    `<button class="chip" data-slug="${esc(g.slug)}" data-name="${esc(g.name)}">${esc(g.name)}</button>`
-  ).join('')}</div>`;
-
-  $('#grid').querySelectorAll('.chip').forEach(btn => {
-    btn.onclick = () => loadGenreAnime(btn.dataset.slug, btn.dataset.name);
+function showGenrePicker(activeSlug = 'action') {
+  $('#extra').innerHTML = `<div class="chips">${GENRES.map(g => {
+    const label = g.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    return `<button class="chip ${g === activeSlug ? 'active' : ''}" data-genre="${esc(g)}">${esc(label)}</button>`;
+  }).join('')}</div>`;
+  $('#extra').querySelectorAll('.chip').forEach(btn => {
+    btn.onclick = () => loadGenre(btn.dataset.genre);
   });
 }
 
-async function loadGenreAnime(slug, name) {
+async function loadGenre(slug = 'action') {
   $('#detail').classList.remove('show');
-  $('#heading').textContent = 'Genre: ' + name;
+  showGenrePicker(slug);
+  const label = slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  $('#heading').textContent = 'Genre: ' + label;
   $('#count').textContent = 'Memuat…';
   $('#grid').className = 'grid';
   $('#grid').innerHTML = '<div class="loading">Memuat anime genre…</div>';
   try {
-    const data = await getJson(apiUrl(ANIME_API + 'genre', { genre: slug }));
+    const data = await getJson(apiUrl(ANIME_API + 'genre', { genre: slug, page: '1' }));
     render(findArray(data));
   } catch (e) {
     $('#count').textContent = '0 item';
@@ -240,59 +229,61 @@ async function loadGenreAnime(slug, name) {
   }
 }
 
-function renderSchedule(payload) {
+async function loadSchedule() {
+  $('#detail').classList.remove('show');
+  $('#extra').innerHTML = '';
+  $('#heading').textContent = 'Jadwal anime';
+  $('#count').textContent = 'Memuat…';
   $('#grid').className = '';
-  const root = payload?.result || payload?.data || payload;
-  const days = [];
+  $('#grid').innerHTML = '<div class="loading">Memuat jadwal…</div>';
 
-  if (Array.isArray(root)) {
-    const grouped = new Map();
-    for (const item of root) {
-      if (!item || typeof item !== 'object') continue;
-      if (Array.isArray(item.animeList || item.items || item.list || item.data)) {
-        const dayName = item.day || item.hari || item.name || item.title || 'Jadwal';
-        const list = item.animeList || item.items || item.list || item.data;
-        days.push({ day: dayName, items: list });
-      } else {
-        const dayName = item.day || item.hari || 'Jadwal';
-        if (!grouped.has(dayName)) grouped.set(dayName, []);
-        grouped.get(dayName).push(item);
+  try {
+    const payload = await getJson(apiUrl(ANIME_API + 'jadwal'));
+    const rawJadwal = payload?.result?.jadwal || payload?.jadwal || findArray(payload);
+    const groups = [];
+
+    if (Array.isArray(rawJadwal)) {
+      for (const entry of rawJadwal) {
+        if (!entry || typeof entry !== 'object') continue;
+        const list = Array.isArray(entry.anime) ? entry.anime : (Array.isArray(entry.items) ? entry.items : []);
+        if (list.length) {
+          groups.push({ day: entry.hari || entry.day || 'Jadwal', items: list });
+        }
       }
     }
-    for (const [day, items] of grouped.entries()) days.push({ day, items });
-  } else if (root && typeof root === 'object') {
-    for (const [k, v] of Object.entries(root)) {
-      if (Array.isArray(v) && v.length) days.push({ day: k, items: v });
+
+    if (!groups.length) {
+      $('#count').textContent = '0 item';
+      $('#grid').className = 'grid';
+      $('#grid').innerHTML = '<div class="empty">Jadwal tidak tersedia saat ini.</div>';
+      return;
     }
-  }
 
-  if (!days.length) {
-    render(findArray(payload));
-    return;
-  }
-
-  const totalItems = days.reduce((acc, d) => acc + d.items.length, 0);
-  $('#count').textContent = totalItems + ' anime';
-
-  let flatIdx = 0;
-  current = [];
-  $('#grid').innerHTML = days.map(d => {
-    const cards = d.items.map(it => {
-      const idx = flatIdx++;
-      current.push(it);
-      return `
-        <article class="item" data-i="${idx}">
-          <img class="poster" loading="lazy" src="${esc(imgOf(it))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
-          <p>${esc(titleOf(it))}</p>
-        </article>
-      `;
+    current = [];
+    let idx = 0;
+    $('#grid').innerHTML = groups.map(g => {
+      const cards = dedupeItems(g.items).map(it => {
+        const i = idx++;
+        current.push(it);
+        return `
+          <article class="item" data-i="${i}">
+            <img class="poster" loading="lazy" src="${esc(imgOf(it))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+            <p>${esc(titleOf(it))}</p>
+          </article>
+        `;
+      }).join('');
+      return `<section class="sched-day"><h3>${esc(g.day)}</h3><div class="grid">${cards}</div></section>`;
     }).join('');
-    return `<section class="sched-day"><h3>${esc(d.day)}</h3><div class="grid">${cards}</div></section>`;
-  }).join('');
 
-  $('#grid').querySelectorAll('.item').forEach(el => {
-    el.onclick = () => showDetail(current[+el.dataset.i]);
-  });
+    $('#count').textContent = current.length + ' item';
+    $('#grid').querySelectorAll('.item').forEach(el => {
+      el.onclick = () => showDetail(current[+el.dataset.i]);
+    });
+  } catch (e) {
+    $('#count').textContent = '0 item';
+    $('#grid').className = 'grid';
+    $('#grid').innerHTML = '<div class="empty">Gagal memuat jadwal. Periksa koneksi atau API.</div>';
+  }
 }
 
 function isFav(url) {
@@ -534,7 +525,17 @@ async function showDetail(x) {
 }
 
 async function load(kind = 'home', extraParams = {}) {
+  if (kind === 'genre') {
+    loadGenre('action');
+    return;
+  }
+  if (kind === 'jadwal') {
+    loadSchedule();
+    return;
+  }
+
   $('#detail').classList.remove('show');
+  $('#extra').innerHTML = '';
   $('#grid').className = 'grid';
   $('#count').textContent = '';
   $('#grid').innerHTML = '<div class="loading">Memuat…</div>';
@@ -544,23 +545,12 @@ async function load(kind = 'home', extraParams = {}) {
     ongoing: 'Anime ongoing',
     completed: 'Anime completed',
     batch: 'Anime batch',
-    list: 'Semua anime',
-    jadwal: 'Jadwal anime',
-    genres: 'Genre anime'
+    list: 'Semua anime'
   };
   $('#heading').textContent = titles[kind] || kind;
 
   try {
-    const endpointKind = kind === 'genres' ? 'genres' : kind;
-    const data = await getJson(apiUrl(ANIME_API + endpointKind, extraParams));
-    if (kind === 'genres') {
-      renderGenres(findArray(data));
-      return;
-    }
-    if (kind === 'jadwal') {
-      renderSchedule(data);
-      return;
-    }
+    const data = await getJson(apiUrl(ANIME_API + kind, extraParams));
     const arr = findArray(data);
     render(arr);
     if (!arr.length) {
@@ -577,6 +567,7 @@ async function search() {
   const q = $('#q').value.trim();
   if (!q) return;
   $('#detail').classList.remove('show');
+  $('#extra').innerHTML = '';
   $('#grid').className = 'grid';
   $('#heading').textContent = 'Hasil pencarian';
   $('#count').textContent = '';
@@ -594,10 +585,12 @@ function activate(kind) {
   document.querySelectorAll('[data-kind]').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
   $('#detail').classList.remove('show');
   if (kind === 'history' || kind === 'favorites') {
+    $('#extra').innerHTML = '';
     const list = kind === 'history' ? history : favorites;
     $('#heading').textContent = kind === 'history' ? 'Riwayat' : 'Disukai';
     render(list);
   } else if (kind === 'profile') {
+    $('#extra').innerHTML = '';
     $('#heading').textContent = 'Profil';
     $('#count').textContent = '';
     $('#grid').className = 'grid';

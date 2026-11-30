@@ -325,12 +325,43 @@ async function loadGenre(slug = 'action') {
   $('#count').textContent = 'Memuat…';
   $('#grid').className = 'grid';
   $('#grid').innerHTML = '<div class="loading">Memuat anime genre…</div>';
+  const openLinkHtml = epUrl ? `<div style="margin-top:10px"><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
   try {
-    const data = await getJson(apiUrl(ANIME_API + 'genre', { genre: slug, page: '1' }));
-    render(findArray(data));
+    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
+    let collected = collectPlayableSources(data);
+
+    if (!collected.streams.length) {
+      try {
+        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+        const fbCollected = collectPlayableSources(fallbackData);
+        collected.streams.push(...fbCollected.streams);
+        collected.downloads.push(...fbCollected.downloads);
+      } catch (_) {}
+    }
+
+    if (!collected.streams.length) {
+      $('#frameWrap').innerHTML = `<div class="empty">Tidak ditemukan link player/video pada episode ini.${openLinkHtml}</div>`;
+    } else {
+      renderPlayerSource(collected.streams[0]);
+      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
+        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
+      `).join('');
+      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
+        b.onclick = () => {
+          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          renderPlayerSource(collected.streams[+b.dataset.s]);
+        };
+      });
+    }
+
+    if (collected.downloads.length) {
+      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
+        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
+      `).join('');
+    }
   } catch (e) {
-    $('#count').textContent = '0 item';
-    $('#grid').innerHTML = '<div class="empty">Gagal memuat anime untuk genre ini.</div>';
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
   }
 }
 
@@ -342,52 +373,43 @@ async function loadSchedule() {
   $('#grid').className = '';
   $('#grid').innerHTML = '<div class="loading">Memuat jadwal…</div>';
 
+  const openLinkHtml = epUrl ? `<div style="margin-top:10px"><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
   try {
-    const payload = await getJson(apiUrl(ANIME_API + 'jadwal'));
-    const rawJadwal = payload?.result?.jadwal || payload?.jadwal || findArray(payload);
-    const groups = [];
+    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
+    let collected = collectPlayableSources(data);
 
-    if (Array.isArray(rawJadwal)) {
-      for (const entry of rawJadwal) {
-        if (!entry || typeof entry !== 'object') continue;
-        const list = Array.isArray(entry.anime) ? entry.anime : (Array.isArray(entry.items) ? entry.items : []);
-        if (list.length) {
-          groups.push({ day: entry.hari || entry.day || 'Jadwal', items: list });
-        }
-      }
+    if (!collected.streams.length) {
+      try {
+        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+        const fbCollected = collectPlayableSources(fallbackData);
+        collected.streams.push(...fbCollected.streams);
+        collected.downloads.push(...fbCollected.downloads);
+      } catch (_) {}
     }
 
-    if (!groups.length) {
-      $('#count').textContent = '0 item';
-      $('#grid').className = 'grid';
-      $('#grid').innerHTML = '<div class="empty">Jadwal tidak tersedia saat ini.</div>';
-      return;
+    if (!collected.streams.length) {
+      $('#frameWrap').innerHTML = `<div class="empty">Tidak ditemukan link player/video pada episode ini.${openLinkHtml}</div>`;
+    } else {
+      renderPlayerSource(collected.streams[0]);
+      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
+        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
+      `).join('');
+      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
+        b.onclick = () => {
+          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          renderPlayerSource(collected.streams[+b.dataset.s]);
+        };
+      });
     }
 
-    current = [];
-    let idx = 0;
-    $('#grid').innerHTML = groups.map(g => {
-      const cards = dedupeItems(g.items).map(it => {
-        const i = idx++;
-        current.push(it);
-        return `
-          <article class="item" data-i="${i}">
-            <img class="poster" loading="lazy" src="${esc(imgOf(it))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
-            <p>${esc(titleOf(it))}</p>
-          </article>
-        `;
-      }).join('');
-      return `<section class="sched-day"><h3>${esc(g.day)}</h3><div class="grid">${cards}</div></section>`;
-    }).join('');
-
-    $('#count').textContent = current.length + ' item';
-    $('#grid').querySelectorAll('.item').forEach(el => {
-      el.onclick = () => showDetail(current[+el.dataset.i]);
-    });
+    if (collected.downloads.length) {
+      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
+        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
+      `).join('');
+    }
   } catch (e) {
-    $('#count').textContent = '0 item';
-    $('#grid').className = 'grid';
-    $('#grid').innerHTML = '<div class="empty">Gagal memuat jadwal. Periksa koneksi atau API.</div>';
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
   }
 }
 
@@ -558,19 +580,22 @@ async function playEpisode(epUrl, epTitle, idx = -1) {
     };
   }
 
+  const openLinkHtml = epUrl ? `<div style="margin-top:10px"><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
   try {
     let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
     let collected = collectPlayableSources(data);
 
     if (!collected.streams.length) {
-      const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
-      const fbCollected = collectPlayableSources(fallbackData);
-      collected.streams.push(...fbCollected.streams);
-      collected.downloads.push(...fbCollected.downloads);
+      try {
+        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+        const fbCollected = collectPlayableSources(fallbackData);
+        collected.streams.push(...fbCollected.streams);
+        collected.downloads.push(...fbCollected.downloads);
+      } catch (_) {}
     }
 
     if (!collected.streams.length) {
-      $('#frameWrap').innerHTML = '<div class="empty">Tidak ditemukan link player/video pada episode ini.</div>';
+      $('#frameWrap').innerHTML = `<div class="empty">Tidak ditemukan link player/video pada episode ini.${openLinkHtml}</div>`;
     } else {
       renderPlayerSource(collected.streams[0]);
       $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
@@ -591,7 +616,7 @@ async function playEpisode(epUrl, epTitle, idx = -1) {
       `).join('');
     }
   } catch (e) {
-    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}</div>`;
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
   }
 }
 
@@ -642,156 +667,43 @@ async function showDetail(x) {
 
   box.innerHTML = '<div class="loading">Memuat detail anime…</div>';
 
+  const openLinkHtml = epUrl ? `<div style="margin-top:10px"><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
   try {
-    const d = await getJson(apiUrl(ANIME_API + 'detail', { url: u }));
-    const z = d.result || d.data || d;
-    const t = titleOf(z, initialTitle);
-    const subTitle = z.japanese || z.altTitle || z.subtitle || z.studio || 'Sokuja';
-    const img = imgOf(z) || initialImg;
-    const syn = String(z.synopsis || z.description || z.sinopsis || 'Informasi sinopsis belum tersedia.').trim();
-    const statusText = z.status || 'Ongoing';
-    const scoreText = z.rating || z.score || '';
-    const typeText = z.type || 'TV';
-    const genres = Array.isArray(z.genres) ? z.genres.map(g => g.name || g).filter(Boolean) : [];
-    const episodes = extractEpisodes(z);
-    const relatedAnime = extractRelatedAnime(z, u, t);
+    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
+    let collected = collectPlayableSources(data);
 
-    activeEpisodeList = episodes;
-    saveHistory({ title: t, url: u, image: img });
-
-    const firstBadge = episodes.length ? episodes[0].badge : '1';
-    const isLongSyn = syn.length > 170;
-    const shortSyn = isLongSyn ? syn.slice(0, 170).trim() + '…' : syn;
-
-    box.innerHTML = `
-      <div class="cover-banner">
-        <img class="bg-blur" src="${esc(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
-        <div class="cover-scrim"></div>
-        <div class="top-bar">
-          <button class="icon-btn" id="closeDetailBtn">← Kembali</button>
-          <span class="tag">${esc(typeText)}</span>
-        </div>
-      </div>
-
-      <div class="banner-info">
-        <img class="mini-poster" src="${esc(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
-        <div class="title-col">
-          <span class="status-badge">${esc(statusText)}</span>
-          <h3>${esc(t)}</h3>
-          <div class="sub-title">${esc(subTitle)}</div>
-          <div class="tag-row">
-            ${scoreText ? `<span class="tag">★ ${esc(scoreText)}</span>` : ''}
-            ${genres.slice(0, 4).map(g => `<span class="tag">${esc(g)}</span>`).join('')}
-          </div>
-        </div>
-      </div>
-
-      <div class="detail-body">
-        <div class="cta-row">
-          <button class="btn-play-cta" id="startPlayBtn">▶ Mulai Eps ${esc(firstBadge)}</button>
-          <button class="btn-sub-cta ${isFav(u) ? 'active' : ''}" id="favBtn">${isFav(u) ? '✓ Subscribed' : '♡ Disukai'}</button>
-        </div>
-        <div class="cta-subtext">
-          <span>${episodes.length ? episodes.length + ' episode tersedia' : 'Menunggu episode'}</span>
-          <span>${isFav(u) ? 'Tersimpan di Disukai' : 'Simpan ke favorit'}</span>
-        </div>
-
-        <div class="syn-box">
-          <h4>Synopsis</h4>
-          <p class="syn" id="synText">${esc(isLongSyn ? shortSyn : syn)}${isLongSyn ? `<button class="link-inline" id="toggleSynBtn">Selengkapnya ▼</button>` : ''}</p>
-        </div>
-
-        <div class="ep-head">
-          <h4>Episode List</h4>
-          <span class="muted">${episodes.length} eps</span>
-        </div>
-        <div class="ep-strip" id="epStrip">
-          ${episodes.length
-            ? episodes.map((ep, idx) => `<button class="ep-box" data-ep="${idx}" title="${esc(ep.label)}">${esc(ep.badge)}</button>`).join('')
-            : '<div class="muted">Daftar episode tidak ditemukan.</div>'
-          }
-        </div>
-
-        <div id="playerBox" class="player-box" style="display:none">
-          <div class="player-bar">
-            <div id="nowPlaying" class="now-playing">Episode</div>
-            <button class="srv-btn ${autoNext ? 'active' : ''}" id="autoNextBtn">Autonext</button>
-            <button class="srv-btn" id="nextEpBtn" style="display:none">Next ⏭</button>
-          </div>
-          <div id="frameWrap" class="frame-wrap"></div>
-          <div class="toolbar">
-            <div id="serverRow" class="pill-row"></div>
-            <div id="downloadRow" class="pill-row"></div>
-          </div>
-        </div>
-
-        <div class="related-section">
-          <div class="related-head">
-            <h4>Anime Terkait</h4>
-            <span class="muted">${relatedAnime.length} judul</span>
-          </div>
-          <div class="grid" id="relatedGrid">
-            ${relatedAnime.length
-              ? relatedAnime.map((rel, rIdx) => `
-                  <article class="item" data-rel="${rIdx}">
-                    <img class="poster" loading="lazy" src="${esc(imgOf(rel))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
-                    <p>${esc(titleOf(rel))}</p>
-                  </article>
-                `).join('')
-              : '<div class="empty">Belum ada anime terkait.</div>'
-            }
-          </div>
-        </div>
-      </div>
-    `;
-
-    $('#closeDetailBtn').onclick = () => box.classList.remove('show');
-    $('#favBtn').onclick = () => toggleFav({ title: t, url: u, image: img });
-
-    const synBtn = $('#toggleSynBtn');
-    if (synBtn) {
-      let expanded = false;
-      synBtn.onclick = () => {
-        expanded = !expanded;
-        $('#synText').innerHTML = `${esc(expanded ? syn : shortSyn)}<button class="link-inline" id="toggleSynBtn">${expanded ? 'Ringkas ▲' : 'Selengkapnya ▼'}</button>`;
-        $('#toggleSynBtn').onclick = synBtn.onclick;
-      };
+    if (!collected.streams.length) {
+      try {
+        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+        const fbCollected = collectPlayableSources(fallbackData);
+        collected.streams.push(...fbCollected.streams);
+        collected.downloads.push(...fbCollected.downloads);
+      } catch (_) {}
     }
 
-    const autoBtn = $('#autoNextBtn');
-    if (autoBtn) {
-      autoBtn.onclick = () => {
-        autoNext = !autoNext;
-        autoBtn.classList.toggle('active', autoNext);
-      };
+    if (!collected.streams.length) {
+      $('#frameWrap').innerHTML = `<div class="empty">Tidak ditemukan link player/video pada episode ini.${openLinkHtml}</div>`;
+    } else {
+      renderPlayerSource(collected.streams[0]);
+      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
+        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
+      `).join('');
+      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
+        b.onclick = () => {
+          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          renderPlayerSource(collected.streams[+b.dataset.s]);
+        };
+      });
     }
 
-    document.querySelectorAll('#epStrip .ep-box').forEach(btn => {
-      const idx = +btn.dataset.ep;
-      const ep = episodes[idx];
-      btn.onclick = () => {
-        if (!ep?.url) return;
-        playEpisode(ep.url, ep.label, idx);
-      };
-    });
-
-    const startBtn = $('#startPlayBtn');
-    if (startBtn) {
-      startBtn.onclick = () => {
-        if (episodes.length && episodes[0].url) {
-          playEpisode(episodes[0].url, episodes[0].label, 0);
-        } else {
-          alert('Episode belum tersedia untuk judul ini.');
-        }
-      };
+    if (collected.downloads.length) {
+      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
+        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
+      `).join('');
     }
-
-    document.querySelectorAll('#relatedGrid .item').forEach(el => {
-      el.onclick = () => showDetail(relatedAnime[+el.dataset.rel]);
-    });
   } catch (e) {
-    box.innerHTML = `<div class="detail-body" style="padding-top:14px"><h3>${esc(initialTitle)}</h3><p class="syn">Detail tidak dapat dimuat saat ini.</p><div class="actions"><button class="ghost" id="closeDetailBtn">Tutup</button></div></div>`;
-    $('#closeDetailBtn').onclick = () => box.classList.remove('show');
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
   }
 }
 
@@ -820,17 +732,43 @@ async function load(kind = 'home', extraParams = {}) {
   };
   $('#heading').textContent = titles[kind] || kind;
 
+  const openLinkHtml = epUrl ? `<div style="margin-top:10px"><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
   try {
-    const data = await getJson(apiUrl(ANIME_API + kind, extraParams));
-    const arr = findArray(data);
-    render(arr);
-    if (!arr.length) {
-      $('#grid').innerHTML = '<div class="empty">API merespons, tetapi format datanya belum dikenali.</div>';
+    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
+    let collected = collectPlayableSources(data);
+
+    if (!collected.streams.length) {
+      try {
+        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+        const fbCollected = collectPlayableSources(fallbackData);
+        collected.streams.push(...fbCollected.streams);
+        collected.downloads.push(...fbCollected.downloads);
+      } catch (_) {}
+    }
+
+    if (!collected.streams.length) {
+      $('#frameWrap').innerHTML = `<div class="empty">Tidak ditemukan link player/video pada episode ini.${openLinkHtml}</div>`;
+    } else {
+      renderPlayerSource(collected.streams[0]);
+      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
+        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
+      `).join('');
+      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
+        b.onclick = () => {
+          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          renderPlayerSource(collected.streams[+b.dataset.s]);
+        };
+      });
+    }
+
+    if (collected.downloads.length) {
+      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
+        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
+      `).join('');
     }
   } catch (e) {
-    $('#count').textContent = '0 item';
-    $('#grid').innerHTML = '<div class="empty">Gagal memuat data. Periksa koneksi atau API.</div>';
-    console.error(e);
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
   }
 }
 
@@ -843,12 +781,43 @@ async function search() {
   $('#heading').textContent = 'Hasil pencarian';
   $('#count').textContent = '';
   $('#grid').innerHTML = '<div class="loading">Mencari…</div>';
+  const openLinkHtml = epUrl ? `<div style="margin-top:10px"><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
   try {
-    const d = await getJson(apiUrl(ANIME_API + 'search', { q }));
-    render(findArray(d));
+    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
+    let collected = collectPlayableSources(data);
+
+    if (!collected.streams.length) {
+      try {
+        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+        const fbCollected = collectPlayableSources(fallbackData);
+        collected.streams.push(...fbCollected.streams);
+        collected.downloads.push(...fbCollected.downloads);
+      } catch (_) {}
+    }
+
+    if (!collected.streams.length) {
+      $('#frameWrap').innerHTML = `<div class="empty">Tidak ditemukan link player/video pada episode ini.${openLinkHtml}</div>`;
+    } else {
+      renderPlayerSource(collected.streams[0]);
+      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
+        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
+      `).join('');
+      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
+        b.onclick = () => {
+          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          renderPlayerSource(collected.streams[+b.dataset.s]);
+        };
+      });
+    }
+
+    if (collected.downloads.length) {
+      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
+        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
+      `).join('');
+    }
   } catch (e) {
-    $('#count').textContent = '0 item';
-    $('#grid').innerHTML = '<div class="empty">Pencarian gagal. Periksa format parameter API.</div>';
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
   }
 }
 

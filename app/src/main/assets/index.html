@@ -409,27 +409,26 @@ function saveHistory(item) {
 
 function extractEpisodes(z) {
   if (!z || typeof z !== 'object') return [];
-  const candidates = [
-    z.episodes, z.episodeList, z.episode_list, z.eps, z.chapters, z.list,
-    z.data?.episodes, z.data?.episodeList, z.result?.episodes
-  ];
+  const candidates = [z.episodes, z.episodeList, z.episode_list, z.eps, z.chapters, z.list, z.data?.episodes, z.data?.episodeList, z.result?.episodes];
   let raw = [];
-  for (const c of candidates) {
-    if (Array.isArray(c) && c.length) { raw = c; break; }
+  for (const c of candidates) { if (Array.isArray(c) && c.length) { raw = c; break; } }
+  const items = raw.filter(ep => Boolean(urlOf(ep))).map((ep, idx) => {
+    const fullLabel = titleOf(ep, `Episode ${idx + 1}`);
+    const epUrl = urlOf(ep);
+    const rawNum = extractEpisodeNum(fullLabel, epUrl, idx);
+    const num = Number.isFinite(rawNum) && rawNum > 0 ? rawNum : (idx + 1);
+    return { url: epUrl, label: fullLabel, num, badge: String(num) };
+  });
+  const seenUrl = new Set(), seenNum = new Set(), out = [];
+  for (const it of items.sort((a, b) => a.num - b.num)) {
+    if (seenUrl.has(it.url)) continue;
+    seenUrl.add(it.url);
+    let badgeNum = it.num;
+    while (seenNum.has(badgeNum)) badgeNum += 1;
+    seenNum.add(badgeNum);
+    out.push({ ...it, num: badgeNum, badge: String(badgeNum) });
   }
-  const filtered = raw.filter(ep => Boolean(urlOf(ep)));
-  return filtered
-    .map((ep, idx) => {
-      const fullLabel = titleOf(ep, `Episode ${idx + 1}`);
-      const epUrl = urlOf(ep);
-      return {
-        url: epUrl,
-        label: fullLabel,
-        num: extractEpisodeNum(fullLabel, epUrl, idx),
-        badge: episodeBadgeLabel(fullLabel, idx, epUrl)
-      };
-    })
-    .sort((a, b) => a.num - b.num);
+  return out;
 }
 
 function collectPlayableSources(payload) {

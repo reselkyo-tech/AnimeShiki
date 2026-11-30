@@ -68,7 +68,7 @@ main{padding:4px 14px 96px}
   <h1>Anime<span>Shiki</span></h1>
   <div class="sub">Katalog &amp; pemutar episode anime</div>
   <div class="search">
-    <input id="q" placeholder="Cari judul anime..." />
+    <input id="q" placeholder="Cari judul anime atau episode..." />
     <button id="searchBtn">Cari</button>
   </div>
 </header>
@@ -173,10 +173,17 @@ function imgOf(x) {
   return x.image || x.thumbnail || x.poster || x.cover || FALLBACK_IMG;
 }
 
+function isEpisodeUrl(url) {
+  if (!url) return false;
+  return /(-episode-|\/episode-)/i.test(url) && !/\/anime\//i.test(url);
+}
+
 function dedupeItems(list) {
   const seen = new Set();
   return (list || []).filter(item => {
-    const key = (urlOf(item) || titleOf(item, '')).trim().toLowerCase();
+    const u = (urlOf(item) || '').trim().toLowerCase();
+    const t = (titleOf(item, '') || '').trim().toLowerCase();
+    const key = u || t;
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -449,10 +456,39 @@ async function showDetail(x) {
   const u = urlOf(x);
   const initialTitle = titleOf(x);
   const initialImg = imgOf(x);
+  const itemObj = { title: initialTitle, url: u, image: initialImg };
+  saveHistory(itemObj);
 
   box.classList.add('show');
-  box.innerHTML = '<div class="loading">Memuat detail &amp; daftar episode…</div>';
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  if (isEpisodeUrl(u)) {
+    box.innerHTML = `
+      <div class="detail-top">
+        <img src="${esc(initialImg)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+        <div class="detail-meta">
+          <h3>${esc(initialTitle)}</h3>
+          <div class="meta-line"><b>Mode:</b> Langsung Episode</div>
+          <div class="actions">
+            <button id="favBtn">${isFav(u) ? '♥ Tersimpan' : '♡ Disukai'}</button>
+            <button class="ghost" id="closeDetailBtn">Tutup</button>
+          </div>
+        </div>
+      </div>
+      <div id="playerBox" class="player-box" style="display:block">
+        <div id="playerTitle" class="player-title">Memuat: ${esc(initialTitle)}</div>
+        <div id="frameWrap" class="frame-wrap"><div class="loading">Mengambil link stream…</div></div>
+        <div id="serverList" class="servers"></div>
+        <div id="downloadList" class="downloads"></div>
+      </div>
+    `;
+    $('#favBtn').onclick = () => toggleFav(itemObj);
+    $('#closeDetailBtn').onclick = () => box.classList.remove('show');
+    playEpisode(u, initialTitle, null);
+    return;
+  }
+
+  box.innerHTML = '<div class="loading">Memuat detail &amp; daftar episode…</div>';
 
   try {
     const d = await getJson(apiUrl(ANIME_API + 'detail', { url: u }));
@@ -468,8 +504,7 @@ async function showDetail(x) {
       label: titleOf(ep, `Eps ${idx + 1}`)
     }));
 
-    const itemObj = { title: t, url: u, image: img };
-    saveHistory(itemObj);
+    saveHistory({ title: t, url: u, image: img });
 
     box.innerHTML = `
       <div class="detail-top">
@@ -504,7 +539,7 @@ async function showDetail(x) {
       </div>
     `;
 
-    $('#favBtn').onclick = () => toggleFav(itemObj);
+    $('#favBtn').onclick = () => toggleFav({ title: t, url: u, image: img });
     $('#closeDetailBtn').onclick = () => box.classList.remove('show');
 
     document.querySelectorAll('#epList .ep-btn').forEach(btn => {

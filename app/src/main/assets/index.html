@@ -124,7 +124,7 @@ main{padding:4px 14px 96px}
 <main>
   <div class="hero">
     <strong>Temukan &amp; tonton episode anime</strong>
-    <p>Katalog Samehadaku • daftar episode • pemutar stream &amp; mirror</p>
+    <p>Katalog Sokuja • daftar episode • pemutar stream &amp; mirror</p>
   </div>
 
   <div id="detail" class="detail"></div>
@@ -147,8 +147,8 @@ main{padding:4px 14px 96px}
 
 <script>
 const BASE = 'https://api.axai.my.id';
-const ANIME_API = BASE + '/api/anime/samehadaku/';
-const STREAM_API = BASE + '/api/stream/samehadaku/episode';
+const ANIME_API = BASE + '/api/anime/sokuja/';
+const STREAM_API = BASE + '/api/stream/sokuja/episode';
 const SCRAPE_API = BASE + '/api/scrapper3/anime';
 const KEY = 'AxAPI';
 const GENRES = ['action','adventure','comedy','drama','fantasy','romance','sci-fi','slice-of-life','sports','supernatural','mystery','horror','shounen','seinen','isekai'];
@@ -224,7 +224,7 @@ function compactServerLabel(rawLabel, idx, isDownload = false) {
   if (qual) return qual[1].toUpperCase();
   const srv = s.match(/\b(server|mirror|player|embed|stream)\s*#?\s*\d*\b/i);
   if (srv) return srv[0].replace(/\s+/g, ' ').trim();
-  if (s && s.length <= 16 && !/episode|download|samehadaku/i.test(s)) return s;
+  if (s && s.length <= 16 && !/episode|download|sokuja/i.test(s)) return s;
   return isDownload ? `Mirror ${idx + 1}` : `Server ${idx + 1}`;
 }
 
@@ -637,7 +637,7 @@ async function showDetail(x) {
     const d = await getJson(apiUrl(ANIME_API + 'detail', { url: u }));
     const z = d.result || d.data || d;
     const t = titleOf(z, initialTitle);
-    const subTitle = z.japanese || z.altTitle || z.subtitle || z.studio || 'Samehadaku';
+    const subTitle = z.japanese || z.altTitle || z.subtitle || z.studio || 'Sokuja';
     const img = imgOf(z) || initialImg;
     const syn = String(z.synopsis || z.description || z.sinopsis || 'Informasi sinopsis belum tersedia.').trim();
     const statusText = z.status || 'Ongoing';

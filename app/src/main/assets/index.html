@@ -50,14 +50,28 @@ main{padding:4px 14px 96px}
 .meta-line b{color:var(--text)}
 .syn{font-size:13px;color:#ded3ec;line-height:1.5;margin:10px 0 0}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.player-box{margin-top:14px;background:#120a21;border:1px solid var(--border);border-radius:14px;padding:12px}
-.player-title{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--purple)}
-.frame-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#090511;border-radius:10px;overflow:hidden;border:1px solid #2b1a42}
+
+/* Episode List gaya kotak nomor horizontal */
+.ep-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px}
+.ep-head h4{margin:0;font-size:15px}
+.ep-strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.ep-strip::-webkit-scrollbar{display:none}
+.ep-box{min-width:48px;height:44px;padding:0 12px;border-radius:11px;background:var(--panel2);color:var(--text);border:1.5px solid #442b68;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.ep-box.active{background:#ffffff;color:#140b24;border-color:var(--purple);box-shadow:0 0 0 2px var(--purple)}
+
+/* Player & toolbar ringkas */
+.player-box{margin-top:14px;background:#120a21;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.frame-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#07040e;overflow:hidden}
 .frame-wrap iframe,.frame-wrap video{width:100%;height:100%;border:0;display:block;background:#000}
-.servers,.downloads,.eps{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
-.ep-btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600}
-.ep-btn.active{background:var(--purple);color:#160d25;border-color:var(--purple)}
-.dl-link{display:inline-block;text-decoration:none;background:#24173a;color:#e8dcfa;border:1px solid #442b6b;border-radius:8px;padding:6px 10px;font-size:12px}
+.player-bar{padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #24163b;background:#170d29}
+.now-playing{font-size:13px;font-weight:700;color:var(--text);min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolbar{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.pill-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill-label{font-size:11px;color:var(--muted);margin-right:2px}
+.srv-btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 11px;font-size:11px;font-weight:600}
+.srv-btn.active{background:var(--purple);color:#160d25;border-color:var(--purple)}
+.dl-link{display:inline-flex;align-items:center;gap:4px;text-decoration:none;background:#24173a;color:#e8dcfa;border:1px solid #442b6b;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:600}
+
 .bottom{position:fixed;bottom:0;left:0;right:0;background:#160e24f5;backdrop-filter:blur(10px);border-top:1px solid #332346;display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
 .bottom button{background:transparent;color:var(--muted);font-size:11px;padding:5px 8px;font-weight:600}
 .bottom button.active{color:var(--purple)}
@@ -120,6 +134,9 @@ const FALLBACK_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns
 let current = [];
 let favorites = JSON.parse(localStorage.getItem('as_fav') || '[]');
 let history = JSON.parse(localStorage.getItem('as_hist') || '[]');
+let activeEpisodeList = [];
+let activeEpisodeIdx = -1;
+let autoNext = true;
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -161,6 +178,25 @@ function titleOf(x, fallback = 'Tanpa judul') {
   const cleaned = raw.trim();
   if (!cleaned || /^tanpa judul$/i.test(cleaned)) return fallback;
   return cleaned;
+}
+
+function episodeBadgeLabel(rawTitle, index) {
+  const txt = String(rawTitle || '').trim();
+  const match = txt.match(/(?:episode|eps|ep)\s*0*(\d+)/i);
+  if (match) return match[1];
+  if (/^\d+$/.test(txt)) return txt;
+  return String(index + 1);
+}
+
+function compactServerLabel(rawLabel, animeTitle, idx) {
+  let s = String(rawLabel || '').trim();
+  if (animeTitle) {
+    const escaped = animeTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    s = s.replace(new RegExp(escaped, 'ig'), '');
+  }
+  s = s.replace(/-\s*samehadaku/ig, '').replace(/subtitle indonesia/ig, '').replace(/\s+/g, ' ').trim();
+  if (!s || /^stream$/i.test(s)) return `Server ${idx + 1}`;
+  return s.length > 26 ? s.slice(0, 24) + '…' : s;
 }
 
 function urlOf(x) {
@@ -328,7 +364,7 @@ function extractEpisodes(z) {
   return raw.filter(ep => Boolean(urlOf(ep)));
 }
 
-function collectPlayableSources(payload) {
+function collectPlayableSources(payload, animeTitle = '') {
   const streams = [];
   const downloads = [];
   const seenUrls = new Set();
@@ -339,7 +375,7 @@ function collectPlayableSources(payload) {
     seenUrls.add(url);
     const isDirect = /\.(mp4|m3u8|webm|mpd)(\?|$)/i.test(url);
     streams.push({
-      label: label || 'Server',
+      label: compactServerLabel(label, animeTitle, streams.length),
       url,
       kind: type === 'auto' ? (isDirect ? 'video' : 'iframe') : type
     });
@@ -347,7 +383,7 @@ function collectPlayableSources(payload) {
 
   function addDownload(label, url) {
     if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
-    downloads.push({ label: label || 'Download', url });
+    downloads.push({ label: compactServerLabel(label || 'Download', animeTitle, downloads.length), url });
   }
 
   function walk(node, hint = '') {
@@ -355,7 +391,7 @@ function collectPlayableSources(payload) {
     if (typeof node === 'string') {
       if (/^https?:\/\//i.test(node)) {
         if (/download|dl|zip|mkv|mp4|mega|gdrive|mediafire|pixeldrain/i.test(hint)) {
-          addDownload(hint || 'Link Unduhan', node);
+          addDownload(hint || 'Download', node);
         } else {
           addStream(hint || 'Stream', node);
         }
@@ -395,32 +431,59 @@ function renderPlayerSource(srcObj) {
     return;
   }
   if (srcObj.kind === 'video') {
-    wrap.innerHTML = `<video controls playsinline autoplay src="${esc(srcObj.url)}"></video>`;
+    wrap.innerHTML = `<video id="mainVideo" controls playsinline autoplay src="${esc(srcObj.url)}"></video>`;
+    const vid = $('#mainVideo');
+    if (vid) {
+      vid.onended = () => {
+        if (autoNext && activeEpisodeIdx >= 0 && activeEpisodeIdx + 1 < activeEpisodeList.length) {
+          const next = activeEpisodeList[activeEpisodeIdx + 1];
+          playEpisode(next.url, next.label, activeEpisodeIdx + 1);
+        }
+      };
+    }
   } else {
     wrap.innerHTML = `<iframe src="${esc(srcObj.url)}" allowfullscreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
   }
 }
 
-async function playEpisode(epUrl, epTitle, btnEl) {
-  document.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
-  if (btnEl) btnEl.classList.add('active');
+function syncEpisodeButtons() {
+  document.querySelectorAll('#epStrip .ep-box').forEach((el, i) => {
+    const isAct = i === activeEpisodeIdx;
+    el.classList.toggle('active', isAct);
+    if (isAct) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  });
+}
+
+async function playEpisode(epUrl, epTitle, idx = -1, animeTitle = '') {
+  if (idx >= 0) activeEpisodeIdx = idx;
+  syncEpisodeButtons();
 
   const safeTitle = epTitle || 'Episode';
   const box = $('#playerBox');
   box.style.display = 'block';
-  $('#playerTitle').textContent = 'Memutar: ' + safeTitle;
-  $('#frameWrap').innerHTML = '<div class="loading">Mengambil link stream…</div>';
-  $('#serverList').innerHTML = '';
-  $('#downloadList').innerHTML = '';
-  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('#nowPlaying').textContent = safeTitle;
+  $('#frameWrap').innerHTML = '<div class="loading">Memuat video…</div>';
+  $('#serverRow').innerHTML = '';
+  $('#downloadRow').innerHTML = '';
+
+  const nextBtn = $('#nextEpBtn');
+  if (nextBtn) {
+    const hasNext = activeEpisodeIdx >= 0 && activeEpisodeIdx + 1 < activeEpisodeList.length;
+    nextBtn.style.display = hasNext ? 'inline-block' : 'none';
+    nextBtn.onclick = () => {
+      if (!hasNext) return;
+      const nxt = activeEpisodeList[activeEpisodeIdx + 1];
+      playEpisode(nxt.url, nxt.label, activeEpisodeIdx + 1, animeTitle);
+    };
+  }
 
   try {
     let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
-    let collected = collectPlayableSources(data);
+    let collected = collectPlayableSources(data, animeTitle);
 
     if (!collected.streams.length) {
       const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
-      const fbCollected = collectPlayableSources(fallbackData);
+      const fbCollected = collectPlayableSources(fallbackData, animeTitle);
       collected.streams.push(...fbCollected.streams);
       collected.downloads.push(...fbCollected.downloads);
     }
@@ -429,12 +492,12 @@ async function playEpisode(epUrl, epTitle, btnEl) {
       $('#frameWrap').innerHTML = '<div class="empty">Tidak ditemukan link player/video pada episode ini.</div>';
     } else {
       renderPlayerSource(collected.streams[0]);
-      $('#serverList').innerHTML = collected.streams.map((s, idx) => `
-        <button class="ep-btn ${idx === 0 ? 'active' : ''}" data-s="${idx}">${esc(s.label)}</button>
+      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
+        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
       `).join('');
-      $('#serverList').querySelectorAll('button').forEach(b => {
+      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
         b.onclick = () => {
-          $('#serverList').querySelectorAll('button').forEach(x => x.classList.remove('active'));
+          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
           b.classList.add('active');
           renderPlayerSource(collected.streams[+b.dataset.s]);
         };
@@ -442,7 +505,7 @@ async function playEpisode(epUrl, epTitle, btnEl) {
     }
 
     if (collected.downloads.length) {
-      $('#downloadList').innerHTML = collected.downloads.map(d => `
+      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
         <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
       `).join('');
     }
@@ -459,6 +522,9 @@ async function showDetail(x) {
   const itemObj = { title: initialTitle, url: u, image: initialImg };
   saveHistory(itemObj);
 
+  activeEpisodeList = [];
+  activeEpisodeIdx = -1;
+
   box.classList.add('show');
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -468,23 +534,27 @@ async function showDetail(x) {
         <img src="${esc(initialImg)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
         <div class="detail-meta">
           <h3>${esc(initialTitle)}</h3>
-          <div class="meta-line"><b>Mode:</b> Langsung Episode</div>
           <div class="actions">
             <button id="favBtn">${isFav(u) ? '♥ Tersimpan' : '♡ Disukai'}</button>
             <button class="ghost" id="closeDetailBtn">Tutup</button>
           </div>
         </div>
       </div>
-      <div id="playerBox" class="player-box" style="display:block">
-        <div id="playerTitle" class="player-title">Memuat: ${esc(initialTitle)}</div>
-        <div id="frameWrap" class="frame-wrap"><div class="loading">Mengambil link stream…</div></div>
-        <div id="serverList" class="servers"></div>
-        <div id="downloadList" class="downloads"></div>
+      <div id="playerBox" class="player-box">
+        <div class="player-bar">
+          <div id="nowPlaying" class="now-playing">${esc(initialTitle)}</div>
+          <button class="srv-btn" id="nextEpBtn" style="display:none">Next ⏭</button>
+        </div>
+        <div id="frameWrap" class="frame-wrap"><div class="loading">Memuat video…</div></div>
+        <div class="toolbar">
+          <div id="serverRow" class="pill-row"></div>
+          <div id="downloadRow" class="pill-row"></div>
+        </div>
       </div>
     `;
     $('#favBtn').onclick = () => toggleFav(itemObj);
     $('#closeDetailBtn').onclick = () => box.classList.remove('show');
-    playEpisode(u, initialTitle, null);
+    playEpisode(u, initialTitle, -1, initialTitle);
     return;
   }
 
@@ -498,12 +568,16 @@ async function showDetail(x) {
     const syn = z.synopsis || z.description || z.sinopsis || 'Informasi detail belum tersedia.';
     const status = z.status || '-';
     const genres = Array.isArray(z.genres) ? z.genres.map(g => g.name || g).join(', ') : (z.genre || '-');
-    const episodes = extractEpisodes(z).map((ep, idx) => ({
-      raw: ep,
-      url: urlOf(ep),
-      label: titleOf(ep, `Eps ${idx + 1}`)
-    }));
+    const episodes = extractEpisodes(z).map((ep, idx) => {
+      const fullLabel = titleOf(ep, `Episode ${idx + 1}`);
+      return {
+        url: urlOf(ep),
+        label: fullLabel,
+        badge: episodeBadgeLabel(fullLabel, idx)
+      };
+    });
 
+    activeEpisodeList = episodes;
     saveHistory({ title: t, url: u, image: img });
 
     box.innerHTML = `
@@ -521,38 +595,52 @@ async function showDetail(x) {
       </div>
       <p class="syn">${esc(syn)}</p>
 
-      <div class="section" style="margin:14px 0 6px">
-        <h2 style="font-size:15px">Daftar Episode (${episodes.length})</h2>
-      </div>
-      <div class="eps" id="epList">
-        ${episodes.length
-          ? episodes.map((ep, idx) => `<button class="ep-btn" data-ep="${idx}">${esc(ep.label)}</button>`).join('')
-          : '<div class="muted">Daftar episode tidak ditemukan pada respons detail.</div>'
-        }
+      <div id="playerBox" class="player-box" style="display:none">
+        <div class="player-bar">
+          <div id="nowPlaying" class="now-playing">Episode</div>
+          <button class="srv-btn ${autoNext ? 'active' : ''}" id="autoNextBtn">Autonext</button>
+          <button class="srv-btn" id="nextEpBtn" style="display:none">Next ⏭</button>
+        </div>
+        <div id="frameWrap" class="frame-wrap"></div>
+        <div class="toolbar">
+          <div id="serverRow" class="pill-row"></div>
+          <div id="downloadRow" class="pill-row"></div>
+        </div>
       </div>
 
-      <div id="playerBox" class="player-box" style="display:none">
-        <div id="playerTitle" class="player-title">Player</div>
-        <div id="frameWrap" class="frame-wrap"></div>
-        <div id="serverList" class="servers"></div>
-        <div id="downloadList" class="downloads"></div>
+      <div class="ep-head">
+        <h4>Episode List</h4>
+        <span class="muted">${episodes.length} eps</span>
+      </div>
+      <div class="ep-strip" id="epStrip">
+        ${episodes.length
+          ? episodes.map((ep, idx) => `<button class="ep-box" data-ep="${idx}" title="${esc(ep.label)}">${esc(ep.badge)}</button>`).join('')
+          : '<div class="muted">Daftar episode tidak ditemukan.</div>'
+        }
       </div>
     `;
 
     $('#favBtn').onclick = () => toggleFav({ title: t, url: u, image: img });
     $('#closeDetailBtn').onclick = () => box.classList.remove('show');
+    const autoBtn = $('#autoNextBtn');
+    if (autoBtn) {
+      autoBtn.onclick = () => {
+        autoNext = !autoNext;
+        autoBtn.classList.toggle('active', autoNext);
+      };
+    }
 
-    document.querySelectorAll('#epList .ep-btn').forEach(btn => {
-      const ep = episodes[+btn.dataset.ep];
+    document.querySelectorAll('#epStrip .ep-box').forEach(btn => {
+      const idx = +btn.dataset.ep;
+      const ep = episodes[idx];
       btn.onclick = () => {
         if (!ep?.url) return;
-        playEpisode(ep.url, ep.label, btn);
+        playEpisode(ep.url, ep.label, idx, t);
       };
     });
 
     if (episodes.length && episodes[0].url) {
-      const firstBtn = document.querySelector('#epList .ep-btn');
-      playEpisode(episodes[0].url, episodes[0].label, firstBtn);
+      playEpisode(episodes[0].url, episodes[0].label, 0, t);
     }
   } catch (e) {
     box.innerHTML = `<h3>${esc(initialTitle)}</h3><p class="syn">Detail tidak dapat dimuat saat ini.</p>`;

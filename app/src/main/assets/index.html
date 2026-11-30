@@ -181,10 +181,16 @@ async function getJson(url) {
 }
 
 function findArray(o) {
-  if (Array.isArray(o)) return o;
+  if (Array.isArray(o)) return o.filter(it => {
+    if (!it || typeof it !== 'object') return true;
+    const ttl = String(it.title || it.name || it.judul || '').trim();
+    const hr = String(it.url || it.link || it.href || '').trim();
+    if (/^anime\s*list$/i.test(ttl) || /\/list-mode\/?$/i.test(hr)) return false;
+    return true;
+  });
   if (!o || typeof o !== 'object') return [];
   for (const k of ['results', 'data', 'anime', 'items', 'list', 'episodes', 'episodeList', 'chapters', 'genres']) {
-    if (Array.isArray(o[k]) && o[k].length) return o[k];
+    if (Array.isArray(o[k]) && o[k].length) return findArray(o[k]);
   }
   for (const v of Object.values(o)) {
     if (v && typeof v === 'object') {
@@ -205,10 +211,13 @@ function titleOf(x, fallback = 'Tanpa judul') {
 }
 
 function extractEpisodeNum(rawTitle, url = '', fallbackIdx = 0) {
-  const txt = String(rawTitle || '') + ' ' + String(url || '');
-  const m = txt.match(/(?:episode|eps|ep)[-\s_]*0*(\d+(?:\.\d+)?)/i);
-  if (m) return parseFloat(m[1]);
-  const numOnly = String(rawTitle || '').trim().match(/^0*(\d+(?:\.\d+)?)$/);
+  const u = String(url || '');
+  const mUrl = u.match(/(?:^|[/-])(?:episode|eps|ep)[-]?0*(\d+(?:\.\d+)?)(?:[/-]|$)/i);
+  if (mUrl) return parseFloat(mUrl[1]);
+  const cleanTitle = String(rawTitle || '').replace(/\b\d+(?:\.\d+)?\s*(?:detik|menit|jam|hari|minggu|bulan|tahun)\s+lalu\b/ig, '');
+  const mTitle = cleanTitle.match(/(?:episode|eps|ep)[\s:._#-]*0*(\d+(?:\.\d+)?)/i);
+  if (mTitle) return parseFloat(mTitle[1]);
+  const numOnly = cleanTitle.trim().match(/^0*(\d+(?:\.\d+)?)$/);
   if (numOnly) return parseFloat(numOnly[1]);
   return fallbackIdx + 1;
 }

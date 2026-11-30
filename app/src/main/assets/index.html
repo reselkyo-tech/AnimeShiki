@@ -608,6 +608,14 @@ async function showDetail(x) {
 
   activeEpisodeList = [];
   activeEpisodeIdx = -1;
+  const prevPlayer = $('#playerBox');
+  if (prevPlayer && !isEpisodeUrl(u)) {
+    prevPlayer.style.display = 'none';
+    if ($('#frameWrap')) $('#frameWrap').innerHTML = '';
+    if ($('#serverRow')) $('#serverRow').innerHTML = '';
+    if ($('#downloadRow')) $('#downloadRow').innerHTML = '';
+    if ($('#nowPlaying')) $('#nowPlaying').textContent = '';
+  }
 
   box.classList.add('show');
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });

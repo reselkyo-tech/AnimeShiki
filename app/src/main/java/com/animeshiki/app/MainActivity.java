@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
 
             String html = buffer.toString("UTF-8");
             webView.loadDataWithBaseURL(
-                "https://animeshiki.local/",
+                "https://api.axai.my.id/",
                 html,
                 "text/html",
                 "UTF-8",

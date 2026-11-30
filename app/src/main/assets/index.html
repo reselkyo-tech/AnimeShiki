@@ -1,37 +1,490 @@
 <!doctype html>
-<html lang="id"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#10091d"><title>AnimeShiki</title>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10091d">
+<title>AnimeShiki</title>
 <style>
-:root{--bg:#10091d;--panel:#1c1230;--panel2:#26183c;--purple:#a56bff;--text:#f7f1ff;--muted:#b9a9ce}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,Arial}header{padding:18px 16px 12px;position:sticky;top:0;background:#10091ded;backdrop-filter:blur(12px);z-index:5}h1{margin:0;font-size:25px}h1 span{color:var(--purple)}.sub{color:var(--muted);font-size:12px;margin-top:3px}.search{display:flex;gap:8px;margin-top:14px}input{min-width:0;flex:1;background:var(--panel);border:1px solid #392653;border-radius:12px;padding:13px;color:white;font-size:14px}button{border:0;border-radius:11px;background:var(--purple);color:#160d25;font-weight:700;padding:11px 14px}nav{display:flex;gap:8px;overflow:auto;padding:8px 14px 13px;scrollbar-width:none}nav button{white-space:nowrap;background:var(--panel2);color:var(--muted)}nav button.active{background:var(--purple);color:#160d25}main{padding:4px 14px 90px}.section{display:flex;justify-content:space-between;align-items:center;margin:16px 2px 10px}.section h2{font-size:17px;margin:0}.muted{color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.item{min-width:0;background:var(--panel);border-radius:12px;overflow:hidden;border:1px solid #2b1d40}.poster{width:100%;aspect-ratio:2/3;object-fit:cover;background:#2a1d3b}.item p{font-size:12px;line-height:1.35;margin:7px 8px 10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hero{padding:18px;background:linear-gradient(120deg,#382054,#1b1230);border:1px solid #50306d;border-radius:16px;margin:6px 0 14px}.hero strong{font-size:18px}.hero p{color:#d4c5e5;font-size:12px;margin:5px 0 0}.notice{background:#21172f;color:#cbbadd;padding:12px;border-radius:12px;font-size:12px;line-height:1.5;margin-top:16px}.empty{padding:30px 10px;text-align:center;color:var(--muted)}.detail{display:none;background:var(--panel);padding:14px;border-radius:15px;margin-top:12px}.detail.show{display:block}.detail img{width:112px;float:left;margin:0 13px 8px 0;border-radius:9px}.detail h3{margin:0 0 7px}.detail p{font-size:13px;color:#d5c9e2;line-height:1.5}.bottom{position:fixed;bottom:0;left:0;right:0;background:#160e24f2;border-top:1px solid #332346;display:flex;justify-content:space-around;padding:10px 4px calc(10px + env(safe-area-inset-bottom));z-index:6}.bottom button{background:transparent;color:var(--muted);font-size:11px;padding:5px}.bottom button.active{color:var(--purple)}.loading{color:var(--muted);padding:20px;text-align:center}
-</style></head><body>
-<header><h1>Anime<span>Shiki</span></h1><div class="sub">Jelajahi katalog anime favoritmu</div>
-<div class="search"><input id="q" placeholder="Cari judul anime..." /><button id="searchBtn">Cari</button></div></header>
-<nav id="tabs"><button class="active" data-kind="home">Beranda</button><button data-kind="new">Terbaru</button><button data-kind="ongoing">Ongoing</button><button data-kind="completed">Completed</button><button data-kind="batch">Batch</button><button data-kind="list">Semua anime</button><button data-kind="jadwal">Jadwal</button><button data-kind="genre">Genre</button></nav>
-<main><div class="hero"><strong>Temukan anime berikutnya</strong><p>Katalog anime • pencarian • jadwal • daftar favorit</p></div>
-<div class="section"><h2 id="heading">Rekomendasi anime</h2><span class="muted" id="count"></span></div><div id="grid" class="grid"><div class="loading">Memuat katalog…</div></div>
-<div id="detail" class="detail"></div>
-<div class="notice">AnimeShiki menampilkan katalog dan informasi anime. Pemutaran video tidak disediakan di versi ini; gunakan layanan resmi yang memiliki hak penayangan.</div>
-</main><div class="bottom"><button class="active" data-kind="home">⌂<br>Home</button><button data-kind="jadwal">▦<br>Jadwal</button><button data-kind="history">◷<br>Riwayat</button><button data-kind="favorites">♡<br>Disukai</button><button data-kind="profile">◎<br>Profil</button></div>
+:root{--bg:#10091d;--panel:#1c1230;--panel2:#26183c;--purple:#a56bff;--purple2:#7c4dff;--text:#f7f1ff;--muted:#b9a9ce;--border:#35224f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Arial,sans-serif}
+header{padding:16px 16px 10px;position:sticky;top:0;background:#10091df2;backdrop-filter:blur(12px);z-index:10;border-bottom:1px solid #231538}
+h1{margin:0;font-size:24px;letter-spacing:.2px}
+h1 span{color:var(--purple)}
+.sub{color:var(--muted);font-size:12px;margin-top:2px}
+.search{display:flex;gap:8px;margin-top:12px}
+input{min-width:0;flex:1;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 13px;color:var(--text);font-size:14px;outline:none}
+input:focus{border-color:var(--purple)}
+button{border:0;border-radius:11px;background:var(--purple);color:#160d25;font-weight:700;padding:10px 14px;cursor:pointer;font-size:13px}
+button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+button.active-chip{background:var(--purple);color:#160d25}
+nav{display:flex;gap:8px;overflow:auto;padding:10px 14px 12px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{white-space:nowrap;background:var(--panel2);color:var(--muted);padding:8px 13px;border-radius:999px;font-size:12px}
+nav button.active{background:var(--purple);color:#160d25}
+main{padding:4px 14px 96px}
+.hero{padding:16px;background:linear-gradient(125deg,#382054,#1b1230);border:1px solid #50306d;border-radius:16px;margin:6px 0 14px}
+.hero strong{font-size:17px;display:block}
+.hero p{color:#d4c5e5;font-size:12px;margin:5px 0 0}
+.section{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 10px}
+.section h2{font-size:17px;margin:0}
+.muted{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.item{min-width:0;background:var(--panel);border-radius:12px;overflow:hidden;border:1px solid #2b1d40;cursor:pointer;transition:transform .12s ease,border-color .12s ease}
+.item:active{transform:scale(.98);border-color:var(--purple)}
+.poster{width:100%;aspect-ratio:2/3;object-fit:cover;background:#241836;display:block}
+.item p{font-size:12px;line-height:1.35;margin:7px 8px 10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty,.loading{padding:28px 12px;text-align:center;color:var(--muted);font-size:13px}
+.detail{display:none;background:var(--panel);border:1px solid var(--border);padding:14px;border-radius:16px;margin:14px 0}
+.detail.show{display:block}
+.detail-top{display:flex;gap:12px;align-items:flex-start}
+.detail-top img{width:104px;min-width:104px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#241836}
+.detail-meta{flex:1;min-width:0}
+.detail h3{margin:0 0 6px;font-size:17px;line-height:1.3}
+.meta-line{font-size:12px;color:var(--muted);margin:4px 0;line-height:1.45}
+.meta-line b{color:var(--text)}
+.syn{font-size:13px;color:#ded3ec;line-height:1.5;margin:10px 0 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.player-box{margin-top:14px;background:#120a21;border:1px solid var(--border);border-radius:14px;padding:12px}
+.player-title{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--purple)}
+.frame-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#090511;border-radius:10px;overflow:hidden;border:1px solid #2b1a42}
+.frame-wrap iframe,.frame-wrap video{width:100%;height:100%;border:0;display:block;background:#000}
+.servers,.downloads,.eps{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.ep-btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600}
+.ep-btn.active{background:var(--purple);color:#160d25;border-color:var(--purple)}
+.dl-link{display:inline-block;text-decoration:none;background:#24173a;color:#e8dcfa;border:1px solid #442b6b;border-radius:8px;padding:6px 10px;font-size:12px}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:#160e24f5;backdrop-filter:blur(10px);border-top:1px solid #332346;display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
+.bottom button{background:transparent;color:var(--muted);font-size:11px;padding:5px 8px;font-weight:600}
+.bottom button.active{color:var(--purple)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Anime<span>Shiki</span></h1>
+  <div class="sub">Katalog &amp; pemutar episode anime</div>
+  <div class="search">
+    <input id="q" placeholder="Cari judul anime..." />
+    <button id="searchBtn">Cari</button>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button class="active" data-kind="home">Beranda</button>
+  <button data-kind="new">Terbaru</button>
+  <button data-kind="ongoing">Ongoing</button>
+  <button data-kind="completed">Completed</button>
+  <button data-kind="batch">Batch</button>
+  <button data-kind="list">Semua anime</button>
+  <button data-kind="jadwal">Jadwal</button>
+  <button data-kind="genre">Genre</button>
+</nav>
+
+<main>
+  <div class="hero">
+    <strong>Temukan &amp; tonton episode anime</strong>
+    <p>Katalog Samehadaku • daftar episode • pemutar stream &amp; mirror</p>
+  </div>
+
+  <div id="detail" class="detail"></div>
+
+  <div class="section">
+    <h2 id="heading">Rekomendasi anime</h2>
+    <span class="muted" id="count"></span>
+  </div>
+  <div id="grid" class="grid"><div class="loading">Memuat katalog…</div></div>
+</main>
+
+<div class="bottom">
+  <button class="active" data-kind="home">⌂<br>Home</button>
+  <button data-kind="jadwal">▦<br>Jadwal</button>
+  <button data-kind="history">◷<br>Riwayat</button>
+  <button data-kind="favorites">♡<br>Disukai</button>
+  <button data-kind="profile">◎<br>Profil</button>
+</div>
+
 <script>
-const API='https://api.axai.my.id/api/anime/samehadaku/';
-const KEY='AxAPI'; let current=[], favorites=JSON.parse(localStorage.getItem('as_fav')||'[]'), history=JSON.parse(localStorage.getItem('as_hist')||'[]');
-const $=s=>document.querySelector(s);
-function endpoint(kind,extra=''){return API+kind+'?apikey='+encodeURIComponent(KEY)+extra}
-async function get(url){let r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
-function findArray(o){if(Array.isArray(o))return o;if(!o||typeof o!=='object')return [];for(const k of ['results','data','anime','items','list','genres','schedule'])if(Array.isArray(o[k]))return o[k];for(const v of Object.values(o))if(v&&typeof v==='object'){let a=findArray(v);if(a.length)return a}return []}
-function titleOf(x){return x.title||x.name||x.anime||x.judul||'Tanpa judul'}
-function urlOf(x){return x.url||x.link||x.slug||''}
-function imgOf(x){return x.image||x.thumbnail||x.poster||x.cover||''}
-function render(items){current=items;$('#count').textContent=items.length+' item';$('#grid').innerHTML=items.length?items.map((x,i)=>`<article class="item" data-i="${i}"><img class="poster" loading="lazy" src="${esc(imgOf(x))}" onerror="this.style.opacity='.2'"><p>${esc(titleOf(x))}</p></article>`).join(''):'<div class="empty">Tidak ada data yang ditampilkan.</div>';document.querySelectorAll('.item').forEach(el=>el.onclick=()=>showDetail(current[+el.dataset.i]))}
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function load(kind='home',extra=''){ $('#detail').classList.remove('show');$('#grid').innerHTML='<div class="loading">Memuat…</div>';$('#heading').textContent=({home:'Rekomendasi anime',new:'Anime terbaru',ongoing:'Anime ongoing',completed:'Anime completed',batch:'Anime batch',list:'Semua anime',jadwal:'Jadwal anime',genre:'Genre anime'}[kind]||kind);
-try{let data=await get(endpoint(kind,extra));let arr=findArray(data);render(arr);if(!arr.length)$('#grid').innerHTML='<div class="empty">API merespons, tetapi format datanya belum dikenali.</div>'}catch(e){$('#grid').innerHTML='<div class="empty">Gagal memuat data. Periksa koneksi atau API.</div>';console.error(e)}}
-async function search(){let q=$('#q').value.trim();if(!q)return;$('#heading').textContent='Hasil pencarian';$('#grid').innerHTML='<div class="loading">Mencari…</div>';try{let d=await get(endpoint('search','&q='+encodeURIComponent(q)));render(findArray(d))}catch(e){$('#grid').innerHTML='<div class="empty">Pencarian gagal. Periksa format parameter API.</div>'}}
-async function showDetail(x){let box=$('#detail');box.classList.add('show');box.innerHTML='<div class="loading">Memuat detail…</div>';box.scrollIntoView({behavior:'smooth',block:'start'});try{let u=urlOf(x);let d=await get(endpoint('detail','&url='+encodeURIComponent(u)));let z=d.result||d.data||d;let t=titleOf(z)||titleOf(x);box.innerHTML=`<img src="${esc(imgOf(z)||imgOf(x))}"><h3>${esc(t)}</h3><p>${esc(z.synopsis||z.description||z.sinopsis||'Informasi detail belum tersedia.')}</p><p><b>Status:</b> ${esc(z.status||'-')}<br><b>Genre:</b> ${esc((z.genres||[]).map(g=>g.name||g).join(', ')||'-')}</p><div style="clear:both"></div>`;history=[{title:t,url:u,image:imgOf(x)},...history.filter(a=>a.url!==u)].slice(0,50);localStorage.setItem('as_hist',JSON.stringify(history))}catch(e){box.innerHTML=`<h3>${esc(titleOf(x))}</h3><p>Detail tidak dapat dimuat saat ini.</p>`}}
-$('#searchBtn').onclick=search;$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
-function activate(kind){document.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',b.dataset.kind===kind));if(['history','favorites'].includes(kind)){let a=kind==='history'?history:favorites;$('#heading').textContent=kind==='history'?'Riwayat':'Disukai';render(a)}else if(kind==='profile'){$('#heading').textContent='Profil';$('#grid').innerHTML='<div class="empty">AnimeShiki • versi katalog</div>'}else load(kind)}
-document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>activate(b.dataset.kind));
+const BASE = 'https://api.axai.my.id';
+const ANIME_API = BASE + '/api/anime/samehadaku/';
+const STREAM_API = BASE + '/api/stream/samehadaku/episode';
+const SCRAPE_API = BASE + '/api/scrapper3/anime';
+const KEY = 'AxAPI';
+const FALLBACK_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450"><rect width="300" height="450" fill="#221536"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#9c87bd" font-family="sans-serif" font-size="16">No Poster</text></svg>');
+
+let current = [];
+let favorites = JSON.parse(localStorage.getItem('as_fav') || '[]');
+let history = JSON.parse(localStorage.getItem('as_hist') || '[]');
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function apiUrl(base, params = {}) {
+  const u = new URL(base);
+  if (KEY) u.searchParams.set('apikey', KEY);
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, v);
+  }
+  return u.toString();
+}
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+function findArray(o) {
+  if (Array.isArray(o)) return o;
+  if (!o || typeof o !== 'object') return [];
+  for (const k of ['results', 'data', 'anime', 'items', 'list', 'episodes', 'episodeList', 'chapters', 'genres', 'schedule']) {
+    if (Array.isArray(o[k]) && o[k].length) return o[k];
+  }
+  for (const v of Object.values(o)) {
+    if (v && typeof v === 'object') {
+      const found = findArray(v);
+      if (found.length) return found;
+    }
+  }
+  return [];
+}
+
+function titleOf(x) {
+  return x?.title || x?.name || x?.anime || x?.judul || x?.episode || 'Tanpa judul';
+}
+function urlOf(x) {
+  return x?.url || x?.link || x?.href || x?.slug || '';
+}
+function imgOf(x) {
+  return x?.image || x?.thumbnail || x?.poster || x?.cover || FALLBACK_IMG;
+}
+
+function dedupeItems(list) {
+  const seen = new Set();
+  return (list || []).filter(item => {
+    const key = (urlOf(item) || titleOf(item) || '').trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function render(items) {
+  current = dedupeItems(items);
+  $('#count').textContent = current.length + ' item';
+  if (!current.length) {
+    $('#grid').innerHTML = '<div class="empty">Tidak ada data yang ditampilkan.</div>';
+    return;
+  }
+  $('#grid').innerHTML = current.map((x, i) => `
+    <article class="item" data-i="${i}">
+      <img class="poster" loading="lazy" src="${esc(imgOf(x))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+      <p>${esc(titleOf(x))}</p>
+    </article>
+  `).join('');
+  document.querySelectorAll('#grid .item').forEach(el => {
+    el.onclick = () => showDetail(current[+el.dataset.i]);
+  });
+}
+
+function isFav(url) {
+  return favorites.some(f => f.url === url);
+}
+
+function toggleFav(item) {
+  if (!item.url) return;
+  if (isFav(item.url)) {
+    favorites = favorites.filter(f => f.url !== item.url);
+  } else {
+    favorites = [{ title: item.title, url: item.url, image: item.image }, ...favorites];
+  }
+  localStorage.setItem('as_fav', JSON.stringify(favorites));
+  const btn = $('#favBtn');
+  if (btn) btn.textContent = isFav(item.url) ? '♥ Tersimpan' : '♡ Disukai';
+}
+
+function saveHistory(item) {
+  if (!item.url) return;
+  history = [{ title: item.title, url: item.url, image: item.image }, ...history.filter(a => a.url !== item.url)].slice(0, 50);
+  localStorage.setItem('as_hist', JSON.stringify(history));
+}
+
+function extractEpisodes(z) {
+  if (!z || typeof z !== 'object') return [];
+  const candidates = [
+    z.episodes, z.episodeList, z.episode_list, z.eps, z.chapters, z.list,
+    z.data?.episodes, z.data?.episodeList, z.result?.episodes
+  ];
+  for (const c of candidates) {
+    if (Array.isArray(c) && c.length) return c;
+  }
+  return [];
+}
+
+function collectPlayableSources(payload) {
+  const streams = [];
+  const downloads = [];
+  const seenUrls = new Set();
+
+  function addStream(label, url, type = 'auto') {
+    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
+    if (seenUrls.has(url)) return;
+    seenUrls.add(url);
+    const isDirect = /\.(mp4|m3u8|webm|mpd)(\?|$)/i.test(url);
+    streams.push({
+      label: label || 'Server',
+      url,
+      kind: type === 'auto' ? (isDirect ? 'video' : 'iframe') : type
+    });
+  }
+
+  function addDownload(label, url) {
+    if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
+    downloads.push({ label: label || 'Download', url });
+  }
+
+  function walk(node, hint = '') {
+    if (!node) return;
+    if (typeof node === 'string') {
+      if (/^https?:\/\//i.test(node)) {
+        if (/download|dl|zip|mkv|mp4|mega|gdrive|mediafire|pixeldrain/i.test(hint)) {
+          addDownload(hint || 'Link Unduhan', node);
+        } else {
+          addStream(hint || 'Stream', node);
+        }
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((item, idx) => walk(item, hint || `Server ${idx + 1}`));
+      return;
+    }
+    if (typeof node === 'object') {
+      const label = node.name || node.title || node.server || node.quality || node.resolution || node.format || hint;
+      for (const key of ['stream', 'player', 'embed', 'iframe', 'video', 'url', 'link', 'src', 'file']) {
+        if (typeof node[key] === 'string' && /^https?:\/\//i.test(node[key])) {
+          if (/download/i.test(key)) addDownload(label, node[key]);
+          else addStream(label, node[key]);
+        }
+      }
+      for (const [k, v] of Object.entries(node)) {
+        if (v && typeof v === 'object') {
+          const nextHint = /download/i.test(k) ? `Download ${label || k}` : (label || k);
+          walk(v, nextHint);
+        }
+      }
+    }
+  }
+
+  walk(payload);
+  return { streams, downloads };
+}
+
+function renderPlayerSource(srcObj) {
+  const wrap = $('#frameWrap');
+  if (!wrap) return;
+  if (!srcObj || !srcObj.url) {
+    wrap.innerHTML = '<div class="empty">Link stream belum tersedia untuk episode ini.</div>';
+    return;
+  }
+  if (srcObj.kind === 'video') {
+    wrap.innerHTML = `<video controls playsinline autoplay src="${esc(srcObj.url)}"></video>`;
+  } else {
+    wrap.innerHTML = `<iframe src="${esc(srcObj.url)}" allowfullscreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="no-referrer"></iframe>`;
+  }
+}
+
+async function playEpisode(epUrl, epTitle, btnEl) {
+  document.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+
+  const box = $('#playerBox');
+  box.style.display = 'block';
+  $('#playerTitle').textContent = 'Memuat: ' + (epTitle || 'Episode');
+  $('#frameWrap').innerHTML = '<div class="loading">Mengambil link stream…</div>';
+  $('#serverList').innerHTML = '';
+  $('#downloadList').innerHTML = '';
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  try {
+    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
+    let collected = collectPlayableSources(data);
+
+    if (!collected.streams.length) {
+      const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
+      const fbCollected = collectPlayableSources(fallbackData);
+      collected.streams.push(...fbCollected.streams);
+      collected.downloads.push(...fbCollected.downloads);
+    }
+
+    if (!collected.streams.length) {
+      $('#frameWrap').innerHTML = '<div class="empty">Tidak ditemukan link player/video pada episode ini.</div>';
+    } else {
+      renderPlayerSource(collected.streams[0]);
+      $('#serverList').innerHTML = collected.streams.map((s, idx) => `
+        <button class="ep-btn ${idx === 0 ? 'active' : ''}" data-s="${idx}">${esc(s.label)}</button>
+      `).join('');
+      $('#serverList').querySelectorAll('button').forEach(b => {
+        b.onclick = () => {
+          $('#serverList').querySelectorAll('button').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          renderPlayerSource(collected.streams[+b.dataset.s]);
+        };
+      });
+    }
+
+    if (collected.downloads.length) {
+      $('#downloadList').innerHTML = collected.downloads.map(d => `
+        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
+      `).join('');
+    }
+  } catch (e) {
+    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}</div>`;
+  }
+}
+
+async function showDetail(x) {
+  const box = $('#detail');
+  const u = urlOf(x);
+  const initialTitle = titleOf(x);
+  const initialImg = imgOf(x);
+
+  box.classList.add('show');
+  box.innerHTML = '<div class="loading">Memuat detail &amp; daftar episode…</div>';
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  try {
+    const d = await getJson(apiUrl(ANIME_API + 'detail', { url: u }));
+    const z = d.result || d.data || d;
+    const t = titleOf(z) || initialTitle;
+    const img = imgOf(z) || initialImg;
+    const syn = z.synopsis || z.description || z.sinopsis || 'Informasi detail belum tersedia.';
+    const status = z.status || '-';
+    const genres = Array.isArray(z.genres) ? z.genres.map(g => g.name || g).join(', ') : (z.genre || '-');
+    const episodes = extractEpisodes(z);
+
+    const itemObj = { title: t, url: u, image: img };
+    saveHistory(itemObj);
+
+    box.innerHTML = `
+      <div class="detail-top">
+        <img src="${esc(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">
+        <div class="detail-meta">
+          <h3>${esc(t)}</h3>
+          <div class="meta-line"><b>Status:</b> ${esc(status)}</div>
+          <div class="meta-line"><b>Genre:</b> ${esc(genres || '-')}</div>
+          <div class="actions">
+            <button id="favBtn">${isFav(u) ? '♥ Tersimpan' : '♡ Disukai'}</button>
+            <button class="ghost" id="closeDetailBtn">Tutup</button>
+          </div>
+        </div>
+      </div>
+      <p class="syn">${esc(syn)}</p>
+
+      <div class="section" style="margin:14px 0 6px">
+        <h2 style="font-size:15px">Daftar Episode (${episodes.length})</h2>
+      </div>
+      <div class="eps" id="epList">
+        ${episodes.length
+          ? episodes.map((ep, idx) => `<button class="ep-btn" data-ep="${idx}">${esc(titleOf(ep) || ('Eps ' + (idx + 1)))}</button>`).join('')
+          : '<div class="muted">Daftar episode tidak ditemukan pada respons detail.</div>'
+        }
+      </div>
+
+      <div id="playerBox" class="player-box" style="display:none">
+        <div id="playerTitle" class="player-title">Player</div>
+        <div id="frameWrap" class="frame-wrap"></div>
+        <div id="serverList" class="servers"></div>
+        <div id="downloadList" class="downloads"></div>
+      </div>
+    `;
+
+    $('#favBtn').onclick = () => toggleFav(itemObj);
+    $('#closeDetailBtn').onclick = () => box.classList.remove('show');
+
+    document.querySelectorAll('#epList .ep-btn').forEach(btn => {
+      const ep = episodes[+btn.dataset.ep];
+      const epUrl = urlOf(ep);
+      btn.onclick = () => {
+        if (!epUrl) {
+          alert('URL episode tidak tersedia.');
+          return;
+        }
+        playEpisode(epUrl, titleOf(ep), btn);
+      };
+    });
+
+    if (episodes.length && urlOf(episodes[0])) {
+      const firstBtn = document.querySelector('#epList .ep-btn');
+      playEpisode(urlOf(episodes[0]), titleOf(episodes[0]), firstBtn);
+    }
+  } catch (e) {
+    box.innerHTML = `<h3>${esc(initialTitle)}</h3><p class="syn">Detail tidak dapat dimuat saat ini.</p>`;
+  }
+}
+
+async function load(kind = 'home', extraParams = {}) {
+  $('#detail').classList.remove('show');
+  $('#grid').innerHTML = '<div class="loading">Memuat…</div>';
+  const titles = {
+    home: 'Rekomendasi anime',
+    new: 'Anime terbaru',
+    ongoing: 'Anime ongoing',
+    completed: 'Anime completed',
+    batch: 'Anime batch',
+    list: 'Semua anime',
+    jadwal: 'Jadwal anime',
+    genre: 'Genre anime'
+  };
+  $('#heading').textContent = titles[kind] || kind;
+
+  try {
+    const data = await getJson(apiUrl(ANIME_API + kind, extraParams));
+    const arr = findArray(data);
+    render(arr);
+    if (!arr.length) {
+      $('#grid').innerHTML = '<div class="empty">API merespons, tetapi format datanya belum dikenali.</div>';
+    }
+  } catch (e) {
+    $('#grid').innerHTML = '<div class="empty">Gagal memuat data. Periksa koneksi atau API.</div>';
+    console.error(e);
+  }
+}
+
+async function search() {
+  const q = $('#q').value.trim();
+  if (!q) return;
+  $('#detail').classList.remove('show');
+  $('#heading').textContent = 'Hasil pencarian';
+  $('#grid').innerHTML = '<div class="loading">Mencari…</div>';
+  try {
+    const d = await getJson(apiUrl(ANIME_API + 'search', { q }));
+    render(findArray(d));
+  } catch (e) {
+    $('#grid').innerHTML = '<div class="empty">Pencarian gagal. Periksa format parameter API.</div>';
+  }
+}
+
+function activate(kind) {
+  document.querySelectorAll('[data-kind]').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
+  $('#detail').classList.remove('show');
+  if (kind === 'history' || kind === 'favorites') {
+    const list = kind === 'history' ? history : favorites;
+    $('#heading').textContent = kind === 'history' ? 'Riwayat' : 'Disukai';
+    render(list);
+  } else if (kind === 'profile') {
+    $('#heading').textContent = 'Profil';
+    $('#count').textContent = '';
+    $('#grid').innerHTML = '<div class="empty">AnimeShiki • Stream &amp; Katalog</div>';
+  } else {
+    load(kind);
+  }
+}
+
+$('#searchBtn').onclick = search;
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+document.querySelectorAll('[data-kind]').forEach(b => { b.onclick = () => activate(b.dataset.kind); });
+
 load();
-</script></body></html>
+</script>
+</body>
+</html>

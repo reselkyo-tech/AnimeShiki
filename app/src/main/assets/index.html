@@ -538,7 +538,8 @@ async function playEpisode(epUrl, epTitle, idx = -1) {
   if (idx >= 0) activeEpisodeIdx = idx;
   syncEpisodeButtons();
 
-  const safeTitle = epTitle || 'Episode';
+  const cleanTitle = String(epTitle || 'Episode').replace(/\s*\d+\s*(detik|menit|jam|hari|minggu|bulan|tahun)\s+lalu$/i, '').trim() || 'Episode';
+  const safeTitle = cleanTitle;
   const box = $('#playerBox');
   box.style.display = 'block';
   $('#nowPlaying').textContent = safeTitle;
@@ -563,7 +564,9 @@ async function playEpisode(epUrl, epTitle, idx = -1) {
     return;
   }
   renderPlayerSource({ url: epUrl, kind: 'embed', label: safeTitle });
-  $('#serverRow').innerHTML = `<span class="pill-label">Sumber:</span><button type="button" class="srv-btn active">Web Sokuja</button><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a>`;
+  $('#serverRow').innerHTML = `<span class="pill-label">Sumber:</span><button type="button" class="srv-btn active" id="reloadEmbedBtn">↻ Muat Ulang Embed</button><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a>`;
+  const reloadBtn = $('#reloadEmbedBtn');
+  if (reloadBtn) reloadBtn.onclick = () => renderPlayerSource({ url: epUrl, kind: 'embed', label: safeTitle });
 }
 
 async function showDetail(x) {

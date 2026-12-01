@@ -558,47 +558,12 @@ async function playEpisode(epUrl, epTitle, idx = -1) {
     };
   }
 
-  const openLinkHtml = epUrl ? `<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button type="button" class="srv-btn active" id="embedFallbackBtn">▶ Coba Embed Halaman</button><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a></div>` : '';
-  const bindFallbackEmbed = () => { const btn = $('#embedFallbackBtn'); if (btn && epUrl) btn.onclick = () => renderPlayerSource({ url: epUrl, kind: 'embed', label: 'Halaman Episode' }); };
-  try {
-    let data = await getJson(apiUrl(STREAM_API, { url: epUrl }));
-    let collected = collectPlayableSources(data);
-
-    if (!collected.streams.length) {
-      try {
-        const fallbackData = await getJson(apiUrl(SCRAPE_API, { url: epUrl, resolve: '1' }));
-        const fbCollected = collectPlayableSources(fallbackData);
-        collected.streams.push(...fbCollected.streams);
-        collected.downloads.push(...fbCollected.downloads);
-      } catch (_) {}
-    }
-
-    if (!collected.streams.length) {
-      $('#frameWrap').innerHTML = `<div class="empty">Stream API Sokuja belum mengembalikan sumber video.${openLinkHtml}</div>`;
-      bindFallbackEmbed();
-    } else {
-      renderPlayerSource(collected.streams[0]);
-      $('#serverRow').innerHTML = `<span class="pill-label">Server:</span>` + collected.streams.map((s, sIdx) => `
-        <button class="srv-btn ${sIdx === 0 ? 'active' : ''}" data-s="${sIdx}">${esc(s.label)}</button>
-      `).join('');
-      $('#serverRow').querySelectorAll('.srv-btn').forEach(b => {
-        b.onclick = () => {
-          $('#serverRow').querySelectorAll('.srv-btn').forEach(x => x.classList.remove('active'));
-          b.classList.add('active');
-          renderPlayerSource(collected.streams[+b.dataset.s]);
-        };
-      });
-    }
-
-    if (collected.downloads.length) {
-      $('#downloadRow').innerHTML = `<span class="pill-label">Download:</span>` + collected.downloads.map(d => `
-        <a class="dl-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">⬇ ${esc(d.label)}</a>
-      `).join('');
-    }
-  } catch (e) {
-    $('#frameWrap').innerHTML = `<div class="empty">Gagal memuat stream: ${esc(e.message)}${openLinkHtml}</div>`;
-    bindFallbackEmbed();
+  if (!epUrl) {
+    $('#frameWrap').innerHTML = '<div class="empty">URL episode tidak tersedia.</div>';
+    return;
   }
+  renderPlayerSource({ url: epUrl, kind: 'embed', label: safeTitle });
+  $('#serverRow').innerHTML = `<span class="pill-label">Sumber:</span><button type="button" class="srv-btn active">Web Sokuja</button><a class="dl-link" href="${esc(epUrl)}" target="_blank" rel="noopener noreferrer">↗ Buka Halaman Episode</a>`;
 }
 
 async function showDetail(x) {
